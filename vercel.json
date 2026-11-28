@@ -1,7 +1,9 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
   "functions": {
     "api/**/*.js": {
-      "runtime": "@vercel/node"
+      "maxDuration": 15
     }
   }
 }
