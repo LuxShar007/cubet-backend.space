@@ -21,8 +21,27 @@ test('reports email delivery as configured only when key and sender exist', asyn
   await withEnv({ RESEND_API_KEY: null, EMAIL_FROM: null }, async () => {
     assert.equal(isEmailDeliveryConfigured(), false);
   });
-  await withEnv({ RESEND_API_KEY: 're_test_key', EMAIL_FROM: 'Cubet <hello@example.com>' }, async () => {
+  await withEnv({
+    RESEND_API_KEY: 're_test_key',
+    EMAIL_FROM: 'Cubet <hello@example.com>',
+    APP_BASE_URL: 'https://cubet.example',
+  }, async () => {
     assert.equal(isEmailDeliveryConfigured(), true);
+  });
+});
+
+test('requires an explicit frontend origin before account email delivery can be enabled', async () => {
+  await withEnv({
+    RESEND_API_KEY: 're_test_key',
+    EMAIL_FROM: 'Cubet <hello@example.com>',
+    APP_BASE_URL: null,
+    NODE_ENV: 'test',
+  }, async () => {
+    assert.equal(isEmailDeliveryConfigured(), false);
+    await assert.rejects(
+      () => sendVerificationEmail({ email: 'listener@example.com' }, 'a'.repeat(43)),
+      /APP_BASE_URL is required/,
+    );
   });
 });
 
@@ -94,7 +113,7 @@ test('rejects invalid production app base URLs', async () => {
   }, async () => {
     await assert.rejects(
       () => sendPasswordResetEmail({ email: 'listener@example.com' }, 'b'.repeat(43)),
-      /APP_BASE_URL must be an HTTPS origin/,
+      /APP_BASE_URL must be an HTTP\(S\) origin without a path/,
     );
   });
 });

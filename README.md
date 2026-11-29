@@ -27,15 +27,15 @@ Configure these in Vercel Project Settings → Environment Variables for Preview
 | `MONGODB_URI` | Yes | MongoDB Atlas connection string |
 | `AUTH_ACCESS_TOKEN_SECRET` | Yes | Random secret, at least 32 bytes |
 | `CUBET_ALLOWED_ORIGINS` | Yes for browser clients | Comma-separated exact origins |
-| `AUTH_COOKIE_DOMAIN` | Recommended | Set to `.cubet.space` after mapping the API to `api.cubet.space` |
-| `AUTH_COOKIE_SAME_SITE` | No | Defaults to `Lax`; use `None` only with HTTPS and a deliberate cross-site cookie setup |
+| `AUTH_COOKIE_DOMAIN` | No | Leave empty for host-only HttpOnly cookies when the browser uses the same-origin API route |
+| `AUTH_COOKIE_SAME_SITE` | No | Defaults to `Lax`; keep `Lax` with the same-origin API route |
 | `AUTH_REFRESH_TOKEN_DAYS` | No | Defaults to 30; allowed range 1–90 |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Only for legacy provider OAuth | Existing Spotify callback integration |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only for legacy provider OAuth | Existing YouTube callback integration |
-| `PROVIDER_OAUTH_REDIRECT_BASE_URL` | Only for legacy provider OAuth | Exact HTTPS origin used by both provider callback URLs; defaults to the current Vercel host |
+| `PROVIDER_OAUTH_REDIRECT_BASE_URL` | Only for legacy provider OAuth | Explicit backend `*.vercel.app` origin used by provider callback URLs |
 | `RESEND_API_KEY` | Yes for registration / recovery mail | Resend API key for transactional email |
-| `EMAIL_FROM` | Yes for registration / recovery mail | Verified sender identity, e.g. `Cubet <hello@cubet.space>` |
-| `APP_BASE_URL` | No | Public frontend origin used for verification and password-reset links; defaults to `https://cubet.space` |
+| `EMAIL_FROM` | Yes for registration / recovery mail | Sender identity verified with the email provider |
+| `APP_BASE_URL` | Yes for account email links | Exact frontend origin used for verification and password-reset links; no legacy fallback |
 
 Generate the access-token secret locally with:
 
@@ -45,11 +45,11 @@ openssl rand -base64 48
 
 Never use the example value in production.
 
-### Domain and cookie setup
+### Vercel hosting and cookie setup
 
-For browser sessions, map a custom Vercel domain such as `api.cubet.space` to this project. Keep the app at `cubet.space` (or its real web-app origin), set `AUTH_COOKIE_DOMAIN=.cubet.space`, and configure the frontend API base URL as `https://api.cubet.space`. This gives both hosts the same site boundary while keeping the refresh token HttpOnly.
+No separately purchased or custom domain is required. Keep the website on `https://cubet.vercel.app` and the API on its Vercel deployment hostname. For browser clients, use a Vercel project-level route scoped to the exact frontend hostname so same-origin `/api/*` requests are forwarded to the API deployment. Configure `CUBET_ALLOWED_ORIGINS` with that exact frontend origin.
 
-The default `*.vercel.app` deployment is useful for API smoke tests, but it is not the recommended final browser-cookie topology. When using a cross-site API host, browser third-party-cookie restrictions can interfere with refresh cookies; do not work around this by moving refresh tokens into localStorage.
+Because the browser calls the frontend hostname, leave `AUTH_COOKIE_DOMAIN` empty and keep `AUTH_COOKIE_SAME_SITE=Lax`. The backend's HttpOnly refresh cookie is then host-only on the frontend site. Do not send refresh tokens to JavaScript storage or rely on third-party cookies. For staging, scope the project-level route to the auth Preview hostname only; do not route the live website to the staging API.
 
 For browser refresh and logout requests, the API also requires an exact, allowlisted `Origin` header. CORS response headers alone do not prevent cross-site requests that cause state changes. A browser client must call these endpoints from an origin listed in `CUBET_ALLOWED_ORIGINS`.
 
@@ -57,12 +57,12 @@ For Tauri/mobile clients, send `X-Cubet-Client: native` and include the native `
 
 ### Provider OAuth callback host
 
-The legacy Spotify and YouTube authorization routes create a short-lived state cookie on the API host, then validate it at the provider callback. Keep the authorization-start host and callback host identical. Set `PROVIDER_OAUTH_REDIRECT_BASE_URL` to the API origin (for example, `https://api.cubet.space`) and register these exact callback URLs with Spotify and Google:
+The legacy Spotify and YouTube authorization routes create a short-lived state cookie on the API host, then validate it at the provider callback. Keep the authorization-start host and callback host identical. Set `PROVIDER_OAUTH_REDIRECT_BASE_URL` to the exact backend Vercel deployment origin before enabling either provider, then register these callback paths with the providers:
 
-- `https://api.cubet.space/api/callback/spotify`
-- `https://api.cubet.space/api/callback/youtube`
+- `<backend-vercel-origin>/api/callback/spotify`
+- `<backend-vercel-origin>/api/callback/youtube`
 
-The default remains `https://cubet-backend-space.vercel.app` until the custom API domain is configured.
+There is no custom-domain or retired-host fallback.
 
 ## Database indexes
 
@@ -116,7 +116,7 @@ Authorization: Bearer <accessToken>
 
 ### Email verification and recovery
 
-The API sends verification and password-reset messages through Resend's `POST /emails` API. Configure `RESEND_API_KEY`, a verified `EMAIL_FROM` sender, and (optionally) `APP_BASE_URL`. Do not enable public registration until the sender domain is verified and a real inbox test passes. Registration returns a session with `verificationRequired: true` and `verificationEmailSent: true|false`; the client should route unverified users to an email-verification prompt and expose the resend endpoint.
+The API sends verification and password-reset messages through Resend's `POST /emails` API. Configure `APP_BASE_URL` explicitly, plus `RESEND_API_KEY` and a verified `EMAIL_FROM` sender. Do not enable public registration until the sender domain is verified and a real inbox test passes. Registration returns a session with `verificationRequired: true` and `verificationEmailSent: true|false`; the client should route unverified users to an email-verification prompt and expose the resend endpoint.
 
 Verification tokens are random, stored only as SHA-256 hashes, expire after 24 hours and are consumed atomically once. Password-reset tokens expire after 1 hour. A successful password reset increments the user's authentication version and revokes every refresh session, invalidating existing access tokens as well.
 
@@ -193,4 +193,4 @@ Not yet implemented:
 - Production client integration and secure token storage in the native app
 - Automated integration tests against a dedicated staging MongoDB database
 
-Do not treat this API as fully production-launched until the environment variables, custom API domain, database indexes, email verification/reset flow, abuse controls and client integration have been configured and tested.
+Do not treat this API as fully production-launched until the environment variables, Production API routing, database indexes, email verification/reset flow, abuse controls and client integration have been configured and tested.
