@@ -48,7 +48,11 @@ function validateConfiguration() {
   }
 
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error('CUBET_API_BASE_URL must be an origin/path without credentials, query or fragment.');
+    throw new Error('CUBET_API_BASE_URL must be an origin without credentials, query or fragment.');
+  }
+
+  if (parsed.pathname !== '/') {
+    throw new Error('CUBET_API_BASE_URL must be an origin only, without a path.');
   }
 
   return parsed;
