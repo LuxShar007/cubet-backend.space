@@ -9,7 +9,7 @@ import {
   sendJson,
   serverError,
 } from '../../../lib/http.js';
-import { authenticateRequest } from '../../../lib/auth.js';
+import { authenticateRequest, requireVerifiedEmail } from '../../../lib/auth.js';
 
 const createSchema = z.object({
   text: z.string().trim().min(1).max(4000),
@@ -21,6 +21,7 @@ export default async function handler(req, res) {
   try {
     const user = await authenticateRequest(req, res);
     if (!user) return;
+    if (!requireVerifiedEmail(user, res)) return;
 
     if (!await enforceRateLimit(req, res, 'messages', req.method === 'POST' ? 30 : 90)) return;
 
