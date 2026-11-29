@@ -9,7 +9,7 @@ import {
   sendJson,
   serverError,
 } from '../../lib/http.js';
-import { authenticateRequest } from '../../lib/auth.js';
+import { authenticateRequest, requireVerifiedEmail } from '../../lib/auth.js';
 
 const createSchema = z.object({
   participantId: z.string().regex(/^[a-f\d]{24}$/i),
@@ -40,6 +40,7 @@ export default async function handler(req, res) {
   try {
     const user = await authenticateRequest(req, res);
     if (!user) return;
+    if (!requireVerifiedEmail(user, res)) return;
 
     if (!await enforceRateLimit(req, res, 'conversations', req.method === 'POST' ? 20 : 60)) return;
 
