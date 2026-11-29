@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { User, RefreshSession } from '../../../lib/models.js';
-import { prepareApiRequest, readJsonBody, sendJson, serverError, validationError } from '../../../lib/http.js';
+import { prepareApiRequest, enforceRateLimit, readJsonBody, sendJson, serverError, validationError } from '../../../lib/http.js';
 import { consumeSecurityToken, SECURITY_TOKEN_PURPOSE } from '../../../lib/security-tokens.js';
 
 const passwordSchema = z.string()
@@ -20,6 +20,7 @@ export default async function handler(req, res) {
   if (!await prepareApiRequest(req, res, ['POST'])) return;
 
   try {
+    if (!await enforceRateLimit(req, res, 'auth-password-reset', 10)) return;
     const parsed = schema.safeParse(readJsonBody(req));
     if (!parsed.success) return validationError(res, parsed.error.issues);
 
