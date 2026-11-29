@@ -5,7 +5,7 @@ import {
   sendJson,
   serverError,
 } from '../../lib/http.js';
-import { authenticateRequest } from '../../lib/auth.js';
+import { authenticateRequest, requireVerifiedEmail } from '../../lib/auth.js';
 
 function escapeRegex(value) {
   const special = ['.', '*', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']', '\\'];
@@ -18,6 +18,7 @@ export default async function handler(req, res) {
   try {
     const user = await authenticateRequest(req, res);
     if (!user) return;
+    if (!requireVerifiedEmail(user, res)) return;
     if (!await enforceRateLimit(req, res, 'user-search', 60)) return;
 
     const query = String(req.query.q || '').trim();
