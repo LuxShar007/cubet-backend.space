@@ -140,6 +140,22 @@ The same member pair resolves to the same conversation. Group conversations are 
 
 Message text is trimmed and limited to 4,000 characters. Conversation membership is checked before reads and writes; knowing a conversation ID does not grant access.
 
+## Staging native-session smoke test
+
+Once a staging API deployment and a dedicated **email-verified test account** are available, run the native session smoke test from this repository:
+
+```bash
+CUBET_API_BASE_URL=https://<staging-api-origin> \
+CUBET_SMOKE_EMAIL=<verified-test-account-email> \
+CUBET_SMOKE_PASSWORD=<verified-test-account-password> \
+CUBET_SMOKE_ALLOW_SESSION_ROTATION=true \
+npm run smoke:auth
+```
+
+Use a disposable staging account only; do not run this against a personal/production account. The explicit opt-in is required because the test creates a login session, rotates its refresh token, logs out, and confirms the rotated token is rejected. It does not create accounts, send email, or print credentials/tokens. The test checks API/database readiness, native login, `/api/auth/me`, refresh rotation, the refreshed access token, logout, and post-logout token rejection.
+
+The smoke test uses the `X-Cubet-Client: native` contract. It requires HTTPS except for localhost and refuses to run until the session-rotation opt-in is set. It does not test browser HttpOnly-cookie behavior or email delivery; those need separate staging checks and a real inbox.
+
 ## Local development
 
 ```bash
