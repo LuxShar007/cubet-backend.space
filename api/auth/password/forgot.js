@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { User } from '../../../lib/models.js';
 import { prepareApiRequest, enforceRateLimit, readJsonBody, sendJson, serverError, validationError } from '../../../lib/http.js';
 import { createSecurityToken, SECURITY_TOKEN_PURPOSE } from '../../../lib/security-tokens.js';
-import { sendPasswordResetEmail } from '../../../lib/email.js';
+import { isEmailDeliveryConfigured, sendPasswordResetEmail } from '../../../lib/email.js';
 
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 const schema = z.object({
@@ -18,6 +18,9 @@ export default async function handler(req, res) {
   if (!await prepareApiRequest(req, res, ['POST'])) return;
 
   try {
+    if (!isEmailDeliveryConfigured()) {
+      return sendJson(res, 503, { error: { code: 'EMAIL_DELIVERY_NOT_CONFIGURED', message: 'Password recovery email is not configured yet.' } });
+    }
     if (!await enforceRateLimit(req, res, 'auth-password-forgot', 5)) return;
     const parsed = schema.safeParse(readJsonBody(req));
     if (!parsed.success) return validationError(res, parsed.error.issues);
