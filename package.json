@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "npx vercel dev",
     "deploy": "npx vercel --prod",
-    "db:indexes": "node scripts/ensure-indexes.js"
+    "db:indexes": "node scripts/ensure-indexes.js",
+    "test": "node --test"
   },
   "dependencies": {
     "axios": "^1.12.2",
