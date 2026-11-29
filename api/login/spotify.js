@@ -1,4 +1,4 @@
-import { createOAuthState } from '../../lib/oauth.js';
+import { createOAuthState, getOAuthRedirectUri } from '../../lib/oauth.js';
 
 // Starts the Spotify authorization-code flow.
 export default function handler(req, res) {
@@ -12,7 +12,7 @@ export default function handler(req, res) {
   }
 
   const scope = 'user-read-private user-read-email';
-  const redirectUri = 'https://cubet-backend-space.vercel.app/api/callback/spotify';
+  const redirectUri = getOAuthRedirectUri('spotify');
   const state = createOAuthState('spotify', res);
 
   const authUrl = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
