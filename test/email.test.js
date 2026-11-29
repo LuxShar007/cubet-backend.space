@@ -50,7 +50,7 @@ test('sends verification email through Resend using a URL-safe verification link
       assert.equal(request.options.headers.Authorization, 'Bearer re_test_key');
       assert.equal(request.body.to[0], 'listener@example.com');
       assert.match(request.body.html, /&lt;Listener&gt;/);
-      assert.match(request.body.text, /https:\/\/cubet\.example\/verify-email\?token=/);
+      assert.ok(request.body.text.includes('https://cubet.example/verify-email#token='));
     } finally {
       globalThis.fetch = previousFetch;
     }
@@ -78,7 +78,7 @@ test('sends password reset links with tokens in URL fragments', async () => {
         displayName: 'Listener',
       }, 'b'.repeat(43));
 
-      assert.match(request.body.text, /https:\\/\\/cubet\\.example\\/reset-password#token=/);
+      assert.ok(request.body.text.includes('https://cubet.example/reset-password#token='));
     } finally {
       globalThis.fetch = previousFetch;
     }
