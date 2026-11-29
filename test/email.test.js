@@ -57,6 +57,34 @@ test('sends verification email through Resend using a URL-safe verification link
   });
 });
 
+
+test('sends password reset links with tokens in URL fragments', async () => {
+  await withEnv({
+    RESEND_API_KEY: 're_test_key',
+    EMAIL_FROM: 'Cubet <hello@example.com>',
+    APP_BASE_URL: 'https://cubet.example',
+    NODE_ENV: 'test',
+  }, async () => {
+    const previousFetch = globalThis.fetch;
+    let request;
+    globalThis.fetch = async (url, options) => {
+      request = { url, body: JSON.parse(options.body) };
+      return { ok: true, json: async () => ({ id: 'email_reset_test_id' }) };
+    };
+
+    try {
+      await sendPasswordResetEmail({
+        email: 'listener@example.com',
+        displayName: 'Listener',
+      }, 'b'.repeat(43));
+
+      assert.match(request.body.text, /https:\\/\\/cubet\\.example\\/reset-password#token=/);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+});
+
 test('rejects invalid production app base URLs', async () => {
   await withEnv({
     RESEND_API_KEY: 're_test_key',
