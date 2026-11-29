@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createOAuthState, consumeOAuthState } from '../lib/oauth.js';
+import { createOAuthState, consumeOAuthState, getOAuthRedirectUri } from '../lib/oauth.js';
 
 function responseRecorder() {
   return {
@@ -76,6 +76,31 @@ test('keeps provider state cookies separate', () => {
 
   assert.notEqual(spotifyState, youtubeState);
   assert.match(res.headers['set-cookie'], /^cubet_oauth_youtube_state=/);
+});
+
+test('uses a configurable HTTPS callback origin and normalizes a trailing slash', () => {
+  const original = process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL;
+  process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL = 'https://api.cubet.space/';
+
+  try {
+    assert.equal(getOAuthRedirectUri('spotify'), 'https://api.cubet.space/api/callback/spotify');
+    assert.equal(getOAuthRedirectUri('youtube'), 'https://api.cubet.space/api/callback/youtube');
+  } finally {
+    if (original === undefined) delete process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL;
+    else process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL = original;
+  }
+});
+
+test('rejects invalid callback base URLs', () => {
+  const original = process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL;
+  process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL = 'https://api.cubet.space/oauth/callback';
+
+  try {
+    assert.throws(() => getOAuthRedirectUri('spotify'), /must be an HTTPS origin/);
+  } finally {
+    if (original === undefined) delete process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL;
+    else process.env.PROVIDER_OAUTH_REDIRECT_BASE_URL = original;
+  }
 });
 
 test('rejects unsupported OAuth providers', () => {
