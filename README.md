@@ -27,7 +27,7 @@ Configure these in Vercel Project Settings → Environment Variables for Preview
 | `AUTH_COOKIE_SAME_SITE` | No | Defaults to `Lax`; use `None` only with HTTPS and a deliberate cross-site cookie setup |
 | `AUTH_REFRESH_TOKEN_DAYS` | No | Defaults to 30; allowed range 1–90 |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Only for legacy provider OAuth | Existing Spotify callback integration |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only for legacy provider OAuth | Existing YouTube callback integration |\n| `PROVIDER_OAUTH_REDIRECT_BASE_URL` | Only for legacy provider OAuth | Exact HTTPS origin used by both provider callback URLs; defaults to the current Vercel host |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only for legacy provider OAuth | Existing YouTube callback integration |\n| `PROVIDER_OAUTH_REDIRECT_BASE_URL` | Only for legacy provider OAuth | Exact HTTPS origin used by both provider callback URLs; defaults to the current Vercel host |\n| `RESEND_API_KEY` | Yes for registration / recovery mail | Resend API key for transactional email |\n| `EMAIL_FROM` | Yes for registration / recovery mail | Verified sender identity, e.g. `Cubet <hello@cubet.space>` |\n| `APP_BASE_URL` | No | Public frontend origin used for verification and password-reset links; defaults to `https://cubet.space` |
 
 Generate the access-token secret locally with:
 
@@ -65,7 +65,7 @@ npm install
 npm run db:indexes
 ```
 
-This command creates indexes for user email/handle, refresh token hashes and expiry, conversation pair keys, message ordering, and rate-limit expiry. Run it after every schema/index change and before deploying that change to Production.
+This command creates indexes for user email/handle, refresh token hashes and expiry, one-time security-token hashes and expiry, conversation pair keys, message ordering, and rate-limit expiry. Run it after every schema/index change and before deploying that change to Production.
 
 ## API
 
@@ -78,9 +78,9 @@ Authorization: Bearer <accessToken>
 | Method | Endpoint | Auth | Purpose |
 | --- | --- | --- | --- |
 | GET | `/api/health` | No | Readiness check including MongoDB ping |
-| POST | `/api/auth/register` | No | Create account and issue session |
+| POST | `/api/auth/register` | No | Create account, issue session and send email verification |
 | POST | `/api/auth/login` | No | Sign in and issue session |
-| GET | `/api/auth/me` | Yes | Return the signed-in user's public profile |
+| GET | `/api/auth/me` | Yes | Return the signed-in user's public profile |\n| POST | `/api/auth/verify-email` | No | Verify email using a one-time token |\n| POST | `/api/auth/verification/resend` | Yes | Resend verification to the signed-in user |\n| POST | `/api/auth/password/forgot` | No | Request a password-reset email (generic response) |\n| POST | `/api/auth/password/reset` | No | Reset password using a one-time token |
 | POST | `/api/auth/refresh` | Refresh session | Rotate refresh token |
 | POST | `/api/auth/logout` | Refresh session | Revoke refresh token |
 | GET | `/api/users/search?q=<term>` | Yes | Find members by display name or handle |
@@ -100,7 +100,15 @@ Authorization: Bearer <accessToken>
 }
 ```
 
-`handle` is optional; if omitted, the API creates a unique suggestion from the display name. Passwords must be at least 12 characters and must not exceed bcrypt's 72-byte UTF-8 input limit.
+`handle` is optional; if omitted, the API creates a unique suggestion from the display name. Passwords must be at least 12 characters and must not exceed bcrypt's 72-byte UTF-8 input limit. Registration also creates a one-time email-verification token and sends a verification link. The response includes `verificationRequired` and `verificationEmailSent`.
+
+### Email verification and recovery
+
+The API sends verification and password-reset messages through Resend's `POST /emails` API. Configure `RESEND_API_KEY`, a verified `EMAIL_FROM` sender, and (optionally) `APP_BASE_URL`. Do not enable public registration until the sender domain is verified and a real inbox test passes.
+
+Verification tokens are random, stored only as SHA-256 hashes, expire after 24 hours and are consumed atomically once. Password-reset tokens expire after 1 hour. A successful password reset increments the user's authentication version and revokes every refresh session, invalidating existing access tokens as well.
+
+Member search and messaging endpoints return `403 EMAIL_NOT_VERIFIED` until the account's email is verified. The signed-in user can resend verification with `POST /api/auth/verification/resend`.
 
 ### Login / refresh
 
@@ -142,7 +150,7 @@ npm test
 ## Current scope and production gates
 
 Implemented in this slice:
-- Account registration and password login
+- Account registration, email verification and password reset\n- Account password login
 - Short-lived access tokens and rotating refresh sessions
 - Refresh-token hashing, revocation and expiry
 - Exact-origin CORS, trusted-origin checks for cookie-backed session actions, security headers and rate limiting
