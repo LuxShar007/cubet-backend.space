@@ -1,15 +1,27 @@
-// This function handles the initial login redirect to Spotify.
+import { createOAuthState } from '../../lib/oauth.js';
+
+// Starts the Spotify authorization-code flow.
 export default function handler(req, res) {
-    const scope = 'user-read-private user-read-email';
-    const SPOTIFY_REDIRECT_URI = `https://cubet-backend-space.vercel.app/api/callback/spotify`;
+  if (req.method !== 'GET') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).send('Method not allowed.');
+  }
 
-    const authUrl = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
-        response_type: 'code',
-        client_id: process.env.SPOTIFY_CLIENT_ID,
-        scope: scope,
-        redirect_uri: SPOTIFY_REDIRECT_URI,
-    }).toString();
+  if (!process.env.SPOTIFY_CLIENT_ID) {
+    return res.status(503).send('Spotify sign-in is not configured.');
+  }
 
-    res.redirect(307, authUrl);
+  const scope = 'user-read-private user-read-email';
+  const redirectUri = 'https://cubet-backend-space.vercel.app/api/callback/spotify';
+  const state = createOAuthState('spotify', res);
 
+  const authUrl = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    response_type: 'code',
+    client_id: process.env.SPOTIFY_CLIENT_ID,
+    scope,
+    redirect_uri: redirectUri,
+    state,
+  }).toString();
+
+  return res.redirect(307, authUrl);
 }
