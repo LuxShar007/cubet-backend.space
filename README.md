@@ -27,7 +27,7 @@ Configure these in Vercel Project Settings → Environment Variables for Preview
 | `AUTH_COOKIE_SAME_SITE` | No | Defaults to `Lax`; use `None` only with HTTPS and a deliberate cross-site cookie setup |
 | `AUTH_REFRESH_TOKEN_DAYS` | No | Defaults to 30; allowed range 1–90 |
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Only for legacy provider OAuth | Existing Spotify callback integration |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only for legacy provider OAuth | Existing YouTube callback integration |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only for legacy provider OAuth | Existing YouTube callback integration |\n| `PROVIDER_OAUTH_REDIRECT_BASE_URL` | Only for legacy provider OAuth | Exact HTTPS origin used by both provider callback URLs; defaults to the current Vercel host |
 
 Generate the access-token secret locally with:
 
@@ -46,6 +46,15 @@ The default `*.vercel.app` deployment is useful for API smoke tests, but it is n
 For browser refresh and logout requests, the API also requires an exact, allowlisted `Origin` header. CORS response headers alone do not prevent cross-site requests that cause state changes. A browser client must call these endpoints from an origin listed in `CUBET_ALLOWED_ORIGINS`.
 
 For Tauri/mobile clients, send `X-Cubet-Client: native` and include the native `refreshToken` in the JSON body for refresh/logout. Native requests may omit `Origin`, but any supplied origin must still be allowlisted. Store the token using platform-protected secure storage; do not store it in ordinary preferences or localStorage.
+
+### Provider OAuth callback host
+
+The legacy Spotify and YouTube authorization routes create a short-lived state cookie on the API host, then validate it at the provider callback. Keep the authorization-start host and callback host identical. Set `PROVIDER_OAUTH_REDIRECT_BASE_URL` to the API origin (for example, `https://api.cubet.space`) and register these exact callback URLs with Spotify and Google:
+
+- `https://api.cubet.space/api/callback/spotify`
+- `https://api.cubet.space/api/callback/youtube`
+
+The default remains `https://cubet-backend-space.vercel.app` until the custom API domain is configured.
 
 ## Database indexes
 
