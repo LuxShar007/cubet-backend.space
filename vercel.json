@@ -1,7 +1,15 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index?__cubet_route=:path*"
+    }
+  ],
   "functions": {
-    "api/**/*.js": {
-      "runtime": "@vercel/node"
+    "api/index.js": {
+      "maxDuration": 15
     }
   }
 }
