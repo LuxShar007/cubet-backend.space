@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { User } from '../../lib/models.js';
-import { prepareApiRequest, readJsonBody, sendJson, serverError, validationError } from '../../lib/http.js';
+import { prepareApiRequest, enforceRateLimit, readJsonBody, sendJson, serverError, validationError } from '../../lib/http.js';
 import { consumeSecurityToken, SECURITY_TOKEN_PURPOSE } from '../../lib/security-tokens.js';
 
 const schema = z.object({
@@ -11,6 +11,7 @@ export default async function handler(req, res) {
   if (!await prepareApiRequest(req, res, ['POST'])) return;
 
   try {
+    if (!await enforceRateLimit(req, res, 'auth-verify-email', 10)) return;
     const parsed = schema.safeParse(readJsonBody(req));
     if (!parsed.success) return validationError(res, parsed.error.issues);
 
