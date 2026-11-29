@@ -130,53 +130,71 @@ async function run() {
   const loginPayload = requireStatus(login, 200, 'Native login');
   assertNativeSession(loginPayload, 'Native login');
   const initialRefreshToken = loginPayload.refreshToken;
+  let activeRefreshToken = initialRefreshToken;
   console.log('[Cubet auth smoke] PASS native login + refresh token response');
 
-  const me = await request(base, '/api/auth/me', {
-    accessToken: loginPayload.accessToken,
-  });
-  const mePayload = requireStatus(me, 200, 'Authenticated profile');
-  if (mePayload.user?.email?.toLowerCase() !== email.toLowerCase()) {
-    throw new Error('Authenticated profile did not match the configured smoke-test account.');
-  }
-  console.log('[Cubet auth smoke] PASS authenticated profile');
+  try {
+    const me = await request(base, '/api/auth/me', {
+      accessToken: loginPayload.accessToken,
+    });
+    const mePayload = requireStatus(me, 200, 'Authenticated profile');
+    if (mePayload.user?.email?.toLowerCase() !== email.toLowerCase()) {
+      throw new Error('Authenticated profile did not match the configured smoke-test account.');
+    }
+    console.log('[Cubet auth smoke] PASS authenticated profile');
 
-  const refresh = await request(base, '/api/auth/refresh', {
-    method: 'POST',
-    body: { refreshToken: initialRefreshToken },
-  });
-  const refreshPayload = requireStatus(refresh, 200, 'Native refresh');
-  assertNativeSession(refreshPayload, 'Native refresh');
-  if (refreshPayload.refreshToken === initialRefreshToken) {
-    throw new Error('Refresh endpoint did not rotate the native refresh token.');
-  }
-  console.log('[Cubet auth smoke] PASS refresh token rotation');
+    const refresh = await request(base, '/api/auth/refresh', {
+      method: 'POST',
+      body: { refreshToken: activeRefreshToken },
+    });
+    const refreshPayload = requireStatus(refresh, 200, 'Native refresh');
+    if (typeof refreshPayload.refreshToken === 'string') {
+      activeRefreshToken = refreshPayload.refreshToken;
+    }
+    assertNativeSession(refreshPayload, 'Native refresh');
+    if (refreshPayload.refreshToken === initialRefreshToken) {
+      throw new Error('Refresh endpoint did not rotate the native refresh token.');
+    }
+    console.log('[Cubet auth smoke] PASS refresh token rotation');
 
-  const refreshedMe = await request(base, '/api/auth/me', {
-    accessToken: refreshPayload.accessToken,
-  });
-  const refreshedMePayload = requireStatus(refreshedMe, 200, 'Profile after refresh');
-  if (refreshedMePayload.user?.email?.toLowerCase() !== email.toLowerCase()) {
-    throw new Error('Refreshed access token did not resolve the expected account.');
-  }
-  console.log('[Cubet auth smoke] PASS refreshed access token');
+    const refreshedMe = await request(base, '/api/auth/me', {
+      accessToken: refreshPayload.accessToken,
+    });
+    const refreshedMePayload = requireStatus(refreshedMe, 200, 'Profile after refresh');
+    if (refreshedMePayload.user?.email?.toLowerCase() !== email.toLowerCase()) {
+      throw new Error('Refreshed access token did not resolve the expected account.');
+    }
+    console.log('[Cubet auth smoke] PASS refreshed access token');
 
-  const logout = await request(base, '/api/auth/logout', {
-    method: 'POST',
-    body: { refreshToken: refreshPayload.refreshToken },
-  });
-  const logoutPayload = requireStatus(logout, 200, 'Native logout');
-  if (logoutPayload.success !== true) {
-    throw new Error('Logout did not confirm success.');
-  }
-  console.log('[Cubet auth smoke] PASS native logout');
+    const logout = await request(base, '/api/auth/logout', {
+      method: 'POST',
+      body: { refreshToken: activeRefreshToken },
+    });
+    const logoutPayload = requireStatus(logout, 200, 'Native logout');
+    if (logoutPayload.success !== true) {
+      throw new Error('Logout did not confirm success.');
+    }
+    activeRefreshToken = null;
+    console.log('[Cubet auth smoke] PASS native logout');
 
-  const revokedRefresh = await request(base, '/api/auth/refresh', {
-    method: 'POST',
-    body: { refreshToken: refreshPayload.refreshToken },
-  });
-  requireStatus(revokedRefresh, 401, 'Refresh after logout');
-  console.log('[Cubet auth smoke] PASS revoked refresh token rejected');
+    const revokedRefresh = await request(base, '/api/auth/refresh', {
+      method: 'POST',
+      body: { refreshToken: refreshPayload.refreshToken },
+    });
+    requireStatus(revokedRefresh, 401, 'Refresh after logout');
+    console.log('[Cubet auth smoke] PASS revoked refresh token rejected');
+  } finally {
+    if (activeRefreshToken) {
+      try {
+        await request(base, '/api/auth/logout', {
+          method: 'POST',
+          body: { refreshToken: activeRefreshToken },
+        });
+      } catch {
+        console.error('[Cubet auth smoke] WARNING: automatic session cleanup failed; revoke the dedicated staging account session manually.');
+      }
+    }
+  }
 
   console.log('[Cubet auth smoke] ALL CHECKS PASSED');
 }
