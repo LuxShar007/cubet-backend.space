@@ -1,4 +1,4 @@
-import { createOAuthState } from '../../lib/oauth.js';
+import { createOAuthState, getOAuthRedirectUri } from '../../lib/oauth.js';
 
 // Starts the Google/YouTube authorization-code flow.
 export default function handler(req, res) {
@@ -12,7 +12,7 @@ export default function handler(req, res) {
   }
 
   const scope = 'https://www.googleapis.com/auth/youtube.readonly';
-  const redirectUri = 'https://cubet-backend-space.vercel.app/api/callback/youtube';
+  const redirectUri = getOAuthRedirectUri('youtube');
   const state = createOAuthState('youtube', res);
 
   const authUrl = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
