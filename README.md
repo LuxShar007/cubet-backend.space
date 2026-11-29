@@ -4,6 +4,10 @@ Node.js 22 serverless API for Cubet accounts, sessions, member search and privat
 
 This repository previously contained only Spotify/YouTube OAuth redirect functions. The account and messaging API is a separate Cubet application-auth system; it does not use provider OAuth tokens as Cubet login credentials.
 
+### Vercel Hobby routing
+
+To stay within Vercel Hobby's per-deployment Serverless Function limit, the public `/api/*` endpoints are routed through one function at `api/index.js`. The existing endpoint handlers live under `routes/` and are dispatched without changing their public URLs or their individual validation, authentication, rate limiting, and method checks. The `vercel.json` rewrite preserves the original path in the internal `__cubet_route` parameter.
+
 ## Stack
 
 - Vercel Node.js functions
