@@ -1,7 +1,7 @@
 import { prepareApiRequest, enforceRateLimit, sendJson, serverError } from '../../../lib/http.js';
 import { authenticateRequest } from '../../../lib/auth.js';
 import { createSecurityToken, SECURITY_TOKEN_PURPOSE } from '../../../lib/security-tokens.js';
-import { sendVerificationEmail } from '../../../lib/email.js';
+import { isEmailDeliveryConfigured, sendVerificationEmail } from '../../../lib/email.js';
 
 const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -12,6 +12,10 @@ export default async function handler(req, res) {
     const user = await authenticateRequest(req, res);
     if (!user) return;
     if (!await enforceRateLimit(req, res, 'auth-verification-resend', 3)) return;
+
+    if (!isEmailDeliveryConfigured()) {
+      return sendJson(res, 503, { error: { code: 'EMAIL_DELIVERY_NOT_CONFIGURED', message: 'Account verification email is not configured yet.' } });
+    }
 
     if (user.emailVerifiedAt) {
       return sendJson(res, 200, { success: true, emailVerified: true });
