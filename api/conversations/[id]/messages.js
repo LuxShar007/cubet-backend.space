@@ -44,11 +44,28 @@ export default async function handler(req, res) {
       const filter = { conversationId: conversation._id, deletedAt: null };
 
       if (req.query.before) {
-        const before = new Date(String(req.query.before));
-        if (Number.isNaN(before.getTime())) {
+        const cursor = String(req.query.before);
+        const separatorIndex = cursor.lastIndexOf('|');
+        const beforeValue = separatorIndex >= 0 ? cursor.slice(0, separatorIndex) : cursor;
+        const beforeId = separatorIndex >= 0 ? cursor.slice(separatorIndex + 1) : null;
+        const before = new Date(beforeValue);
+
+        if (
+          Number.isNaN(before.getTime()) ||
+          (beforeId !== null && !mongoose.isValidObjectId(beforeId))
+        ) {
           return sendJson(res, 400, { error: { code: 'INVALID_CURSOR', message: 'Message cursor is invalid.' } });
         }
-        filter.createdAt = { $lt: before };
+
+        if (beforeId) {
+          filter.$or = [
+            { createdAt: { $lt: before } },
+            { createdAt: before, _id: { $lt: new mongoose.Types.ObjectId(beforeId) } },
+          ];
+        } else {
+          // Accept timestamp-only cursors from older clients during the transition.
+          filter.createdAt = { $lt: before };
+        }
       }
 
       const descending = await Message.find(filter)
@@ -81,7 +98,9 @@ export default async function handler(req, res) {
           createdAt: message.createdAt,
           editedAt: message.editedAt,
         })),
-        nextCursor: page.length === limit ? page[0].createdAt : null,
+        nextCursor: page.length === limit
+          ? page[0].createdAt.toISOString() + '|' + page[0]._id.toString()
+          : null,
       });
     }
 
