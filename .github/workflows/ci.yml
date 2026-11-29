@@ -20,3 +20,5 @@ jobs:
         run: npm install --package-lock=false
       - name: Check JavaScript syntax
         run: find api lib scripts -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Run backend tests
+        run: npm test
