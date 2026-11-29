@@ -4,9 +4,16 @@ import { User } from '../../lib/models.js';
 import { prepareApiRequest, enforceRateLimit, readJsonBody, validationError, sendJson, serverError } from '../../lib/http.js';
 import { issueSession } from '../../lib/auth.js';
 
+const passwordSchema = z.string()
+  .min(1)
+  .max(72)
+  .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, {
+    message: 'Password must not exceed 72 UTF-8 bytes.',
+  });
+
 const schema = z.object({
   email: z.string().trim().email().max(254),
-  password: z.string().min(1).max(72),
+  password: passwordSchema,
 }).strict();
 
 export default async function handler(req, res) {
