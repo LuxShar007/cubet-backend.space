@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { consumeOAuthState } from '../../lib/oauth.js';
+import { consumeOAuthState, getOAuthRedirectUri } from '../../lib/oauth.js';
 
 // Handles the redirect back from Spotify.
 export default async function handler(req, res) {
@@ -20,7 +20,7 @@ export default async function handler(req, res) {
   }
 
   const frontendUrl = 'https://cubet.space';
-  const redirectUri = 'https://cubet-backend-space.vercel.app/api/callback/spotify';
+  const redirectUri = getOAuthRedirectUri('spotify');
 
   try {
     const response = await axios({
