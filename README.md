@@ -116,7 +116,7 @@ The API sends verification and password-reset messages through Resend's `POST /e
 
 Verification tokens are random, stored only as SHA-256 hashes, expire after 24 hours and are consumed atomically once. Password-reset tokens expire after 1 hour. A successful password reset increments the user's authentication version and revokes every refresh session, invalidating existing access tokens as well.
 
-Member search and messaging endpoints return `403 EMAIL_NOT_VERIFIED` until the account's email is verified. The signed-in user can resend verification with `POST /api/auth/verification/resend`. The verification page should read the `token` query parameter and POST `{ "token": "..." }` to `/api/auth/verify-email`. The reset page should POST `{ "token": "...", "password": "a-long-unique-password" }` to `/api/auth/password/reset`.
+Member search and messaging endpoints return `403 EMAIL_NOT_VERIFIED` until the account's email is verified. The signed-in user can resend verification with `POST /api/auth/verification/resend`. The verification page should read the `token` value from the URL fragment and POST `{ "token": "..." }` to `/api/auth/verify-email`. The reset page should read the `token` value from its URL fragment, then POST `{ "token": "...", "password": "a-long-unique-password" }` to `/api/auth/password/reset`.
 
 ### Login / refresh
 
